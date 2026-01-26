@@ -1,4 +1,3 @@
-# Vyappar AI Assistant
 # 🚀 Vyappar AI
 
 **Vyappar AI** is an intelligent business automation platform designed to help small and medium-sized businesses streamline operations using AI, automation, voice commands, real-time analytics, and secure cloud infrastructure.
