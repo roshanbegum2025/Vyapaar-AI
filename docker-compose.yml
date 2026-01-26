@@ -1,0 +1,220 @@
+version: '3.8'
+
+services:
+  # Databases
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: mandi_ai
+      POSTGRES_USER: mandi_user
+      POSTGRES_PASSWORD: mandi_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - mandi-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - mandi-network
+
+  influxdb:
+    image: influxdb:2.7
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: mandi_admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: mandi_password
+      DOCKER_INFLUXDB_INIT_ORG: mandi-ai
+      DOCKER_INFLUXDB_INIT_BUCKET: price-data
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: mandi-admin-token
+    ports:
+      - "8086:8086"
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+    networks:
+      - mandi-network
+
+  # Core Services
+  voice-processing:
+    build: ./services/voice-processing
+    ports:
+      - "8001:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/voice-processing:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  translation:
+    build: ./services/translation
+    ports:
+      - "8002:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/translation:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  price-discovery:
+    build: ./services/price-discovery
+    ports:
+      - "8003:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+      - INFLUXDB_URL=http://influxdb:8086
+      - INFLUXDB_TOKEN=mandi-admin-token
+      - INFLUXDB_ORG=mandi-ai
+      - INFLUXDB_BUCKET=price-data
+    depends_on:
+      - postgres
+      - redis
+      - influxdb
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/price-discovery:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  negotiation:
+    build: ./services/negotiation
+    ports:
+      - "8004:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/negotiation:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  trust-safety:
+    build: ./services/trust-safety
+    ports:
+      - "8005:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/trust-safety:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  analytics:
+    build: ./services/analytics
+    ports:
+      - "8006:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+      - INFLUXDB_URL=http://influxdb:8086
+      - INFLUXDB_TOKEN=mandi-admin-token
+      - INFLUXDB_ORG=mandi-ai
+      - INFLUXDB_BUCKET=price-data
+    depends_on:
+      - postgres
+      - redis
+      - influxdb
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/analytics:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  financial-inclusion:
+    build: ./services/financial-inclusion
+    ports:
+      - "8007:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/financial-inclusion:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  offline-mode:
+    build: ./services/offline-mode
+    ports:
+      - "8008:8000"
+    environment:
+      - DATABASE_URL=postgresql://mandi_user:mandi_password@postgres:5432/mandi_ai
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/offline-mode:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # API Gateway
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - VOICE_PROCESSING_URL=http://voice-processing:8000
+      - TRANSLATION_URL=http://translation:8000
+      - PRICE_DISCOVERY_URL=http://price-discovery:8000
+      - NEGOTIATION_URL=http://negotiation:8000
+      - TRUST_SAFETY_URL=http://trust-safety:8000
+      - ANALYTICS_URL=http://analytics:8000
+      - FINANCIAL_INCLUSION_URL=http://financial-inclusion:8000
+      - OFFLINE_MODE_URL=http://offline-mode:8000
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - voice-processing
+      - translation
+      - price-discovery
+      - negotiation
+      - trust-safety
+      - analytics
+      - financial-inclusion
+      - offline-mode
+    networks:
+      - mandi-network
+    volumes:
+      - ./services/api-gateway:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  postgres_data:
+  redis_data:
+  influxdb_data:
+
+networks:
+  mandi-network:
+    driver: bridge
