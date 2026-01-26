@@ -1,4 +1,4 @@
-# MandiAI Assistant
+# Vyappar AI Assistant
 
 A voice-first, multilingual AI trade assistant designed for India's agricultural markets (mandis). The system enables fair, inclusive, transparent, and efficient trade between buyers and vendors across languages, literacy levels, and connectivity constraints.
 
